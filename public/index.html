@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ขอเพลง</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      background: #1e1f22;
+      color: #f2f3f5;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 16px;
+    }
+    .card {
+      background: #2b2d31;
+      padding: 32px;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 380px;
+      box-shadow: 0 8px 24px rgba(0,0,0,.4);
+    }
+    h1 { margin: 0 0 24px; font-size: 22px; text-align: center; }
+    label { display: block; margin-bottom: 6px; font-size: 14px; color: #b5bac1; }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      margin-bottom: 18px;
+      border: none;
+      border-radius: 6px;
+      background: #1e1f22;
+      color: #f2f3f5;
+      font-size: 15px;
+    }
+    input:focus { outline: 2px solid #5865f2; }
+    button {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 6px;
+      background: #5865f2;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #4752c4; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .msg { margin-top: 16px; text-align: center; font-size: 14px; min-height: 20px; }
+    .ok { color: #23a55a; }
+    .err { color: #f23f43; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>🎵 ขอเพลง</h1>
+    <form id="form">
+      <label for="song">ชื่อเพลง *</label>
+      <input id="song" type="text" required placeholder="เช่น คิดถึง" />
+
+      <label for="artist">ชื่อศิลปิน (ไม่บังคับ)</label>
+      <input id="artist" type="text" placeholder="เช่น พงษ์สิทธิ์" />
+
+      <button type="submit" id="submit">ส่ง</button>
+    </form>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <script>
+    // วาง Discord webhook URL ตรงนี้
+    const WEBHOOK_URL = "https://discord.com/api/webhooks/1519660074732093520/YbYpwVz-MZZizHMuT5cRJZWlX1EGjLXnJVA8WI_dTcTiBTX3yEHD1g-il22F3PrtvOqx";
+
+    // กันส่งซ้ำรัวๆ: ต้องรอ COOLDOWN วินาทีระหว่างการส่ง
+    const COOLDOWN_SEC = 10;
+
+    const form = document.getElementById("form");
+    const btn = document.getElementById("submit");
+    const msg = document.getElementById("msg");
+
+    let cooling = false;
+
+    function startCooldown() {
+      cooling = true;
+      let left = COOLDOWN_SEC;
+      btn.disabled = true;
+      btn.textContent = `รอ ${left} วิ`;
+      const timer = setInterval(() => {
+        left--;
+        if (left <= 0) {
+          clearInterval(timer);
+          cooling = false;
+          btn.disabled = false;
+          btn.textContent = "ส่ง";
+        } else {
+          btn.textContent = `รอ ${left} วิ`;
+        }
+      }, 1000);
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (cooling) return;
+
+      const song = document.getElementById("song").value.trim();
+      const artist = document.getElementById("artist").value.trim();
+      if (!song) return;
+
+      btn.disabled = true;
+      msg.textContent = "กำลังส่ง...";
+      msg.className = "msg";
+
+      // เวลาที่ส่ง (เวลาไทย)
+      const now = new Date();
+      const dateText = now.toLocaleDateString("th-TH", { dateStyle: "full" });
+      const timeText = now.toLocaleTimeString("th-TH", { timeStyle: "short" });
+
+      const title = artist ? `🎵 ${song} — ${artist}` : `🎵 ${song}`;
+
+      const body = {
+        embeds: [
+          {
+            author: { name: `📅 ${dateText}` },
+            description: title,
+            color: 0x5865f2,
+            footer: { text: `ส่งเมื่อ ${timeText} น.` },
+            timestamp: now.toISOString(),
+          },
+        ],
+      };
+
+      try {
+        const res = await fetch(WEBHOOK_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        msg.textContent = `ส่งแล้ว ✓ (${timeText})`;
+        msg.className = "msg ok";
+        form.reset();
+        startCooldown();
+      } catch (err) {
+        msg.textContent = "ส่งไม่สำเร็จ: " + err.message;
+        msg.className = "msg err";
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
